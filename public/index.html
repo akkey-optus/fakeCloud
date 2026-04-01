@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>fake-cloude</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell" data-view="workbench" data-mobile-panel="chat">
+      <div class="backdrop" aria-hidden="true">
+        <div class="backdrop-orb backdrop-orb-left"></div>
+        <div class="backdrop-orb backdrop-orb-right"></div>
+        <div class="backdrop-grid"></div>
+      </div>
+
+      <header class="topbar">
+        <div class="brand-block">
+          <p class="eyebrow">Local AI coding assistant</p>
+          <div class="brand-row">
+            <h1>fake-cloude</h1>
+            <span id="workspace-state-badge" class="badge badge-muted">Workspace offline</span>
+          </div>
+          <p class="brand-copy">Open a local workspace, inspect files, review diffs, and apply changes only when you approve them.</p>
+        </div>
+
+        <div class="topbar-actions">
+          <nav class="view-switch" aria-label="Application views">
+            <button type="button" class="view-switch-button is-active" data-view-target="workbench">Workbench</button>
+            <button type="button" class="view-switch-button" data-view-target="activity">Logs and Tasks</button>
+          </nav>
+          <button id="refresh-button" type="button" class="button button-secondary">Refresh</button>
+        </div>
+      </header>
+
+      <section class="control-strip" aria-label="Workspace and provider settings">
+        <form id="workspace-form" class="panel control-card" autocomplete="off">
+          <div class="panel-heading">
+            <div>
+              <p class="panel-kicker">Workspace</p>
+              <h2>Open local project</h2>
+            </div>
+            <span id="workspace-root-pill" class="pill">No workspace selected</span>
+          </div>
+          <label class="field">
+            <span class="field-label">Workspace path</span>
+            <div class="field-row">
+              <input id="workspace-path-input" name="workspacePath" type="text" placeholder="C:\\Programming\\Project\\my-app" />
+              <button type="submit" id="workspace-submit-button" class="button button-primary">Open Workspace</button>
+            </div>
+          </label>
+          <p id="workspace-feedback" class="inline-status">Point this UI at the project root you want the assistant to read.</p>
+        </form>
+
+        <section class="panel control-card" aria-labelledby="provider-settings-title">
+          <div class="panel-heading">
+            <div>
+              <p class="panel-kicker">Provider</p>
+              <h2 id="provider-settings-title">Model settings</h2>
+            </div>
+            <span class="pill">Saved in browser</span>
+          </div>
+          <div class="provider-grid">
+            <label class="field">
+              <span class="field-label">Provider type</span>
+              <select id="provider-type-select" name="providerType">
+                <option value="mock">Mock</option>
+                <option value="openai-compatible">OpenAI compatible</option>
+                <option value="ollama">Ollama</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">Base URL</span>
+              <input id="provider-base-url-input" name="providerBaseUrl" type="text" placeholder="http://localhost:11434/v1" />
+            </label>
+            <label class="field">
+              <span class="field-label">Model</span>
+              <input id="provider-model-input" name="providerModel" type="text" placeholder="gpt-4.1-mini or llama3.1" />
+            </label>
+            <label class="field">
+              <span class="field-label">API key</span>
+              <input id="provider-api-key-input" name="providerApiKey" type="password" placeholder="Only used for supported providers" />
+            </label>
+          </div>
+        </section>
+      </section>
+
+      <section id="notice-banner" class="notice hidden" aria-live="polite"></section>
+
+      <main class="main-shell">
+        <section id="workbench-view" class="view view-active" aria-label="Workbench view">
+          <div class="mobile-panel-switch" aria-label="Workbench panels">
+            <button type="button" class="mobile-panel-button" data-panel-target="project">Project</button>
+            <button type="button" class="mobile-panel-button is-active" data-panel-target="chat">Chat</button>
+            <button type="button" class="mobile-panel-button" data-panel-target="inspector">Inspector</button>
+          </div>
+
+          <div class="workbench-grid">
+            <aside class="panel workspace-panel" data-panel="project">
+              <div class="panel-heading">
+                <div>
+                  <p class="panel-kicker">Explorer</p>
+                  <h2>Files and search</h2>
+                </div>
+                <span id="selected-path-count" class="pill">0 context files</span>
+              </div>
+
+              <form id="search-form" class="search-form" autocomplete="off">
+                <label class="field field-grow">
+                  <span class="field-label">Search workspace</span>
+                  <input id="search-input" name="search" type="search" placeholder="Search symbols, errors, or filenames" />
+                </label>
+                <button type="submit" class="button button-secondary">Search</button>
+              </form>
+
+              <section class="subpanel">
+                <div class="subpanel-header">
+                  <h3>Selected context</h3>
+                  <button type="button" id="clear-context-button" class="text-button">Clear</button>
+                </div>
+                <div id="selected-context-list" class="chip-list empty-state-inline">No files pinned for chat context yet.</div>
+              </section>
+
+              <section class="subpanel">
+                <div class="subpanel-header">
+                  <h3>Search results</h3>
+                  <span id="search-status" class="subtle-label">Idle</span>
+                </div>
+                <div id="search-results" class="results-list empty-state-inline">Run a workspace search to surface files and lines here.</div>
+              </section>
+
+              <section class="subpanel tree-subpanel">
+                <div class="subpanel-header">
+                  <h3>File tree</h3>
+                  <span id="tree-status" class="subtle-label">Waiting for workspace</span>
+                </div>
+                <div id="file-tree" class="tree-root empty-state-inline">Open a workspace to browse files.</div>
+              </section>
+            </aside>
+
+            <section class="panel chat-panel" data-panel="chat">
+              <div class="panel-heading">
+                <div>
+                  <p class="panel-kicker">Assistant</p>
+                  <h2>Chat thread</h2>
+                </div>
+                <span id="chat-context-pill" class="pill">No context selected</span>
+              </div>
+
+              <div id="chat-thread" class="chat-thread" aria-live="polite"></div>
+
+              <form id="chat-form" class="composer" autocomplete="off">
+                <label class="field composer-field">
+                  <span class="field-label">Prompt</span>
+                  <textarea id="chat-input" name="prompt" rows="5" placeholder="Ask a question, inspect a file, or request a change proposal."></textarea>
+                </label>
+                <div class="composer-footer">
+                  <p id="chat-status" class="inline-status">The assistant uses the current workspace plus any pinned files.</p>
+                  <button type="submit" id="chat-submit-button" class="button button-primary">Send to assistant</button>
+                </div>
+              </form>
+            </section>
+
+            <aside class="panel inspector-panel" data-panel="inspector">
+              <section class="subpanel viewer-subpanel">
+                <div class="panel-heading panel-heading-tight">
+                  <div>
+                    <p class="panel-kicker">Viewer</p>
+                    <h2>File content</h2>
+                  </div>
+                  <button type="button" id="viewer-context-button" class="button button-secondary button-small" disabled>Pin File</button>
+                </div>
+                <div class="subpanel-header">
+                  <h3 id="active-file-path">No file selected</h3>
+                  <span id="file-status" class="subtle-label">Idle</span>
+                </div>
+                <div id="file-viewer" class="code-view empty-state-inline">Choose a file from the tree or a search result.</div>
+              </section>
+
+              <section class="subpanel proposal-subpanel">
+                <div class="panel-heading panel-heading-tight">
+                  <div>
+                    <p class="panel-kicker">Pending changes</p>
+                    <h2>Diff review</h2>
+                  </div>
+                  <span id="proposal-state-pill" class="pill">No pending proposal</span>
+                </div>
+                <div class="action-row">
+                  <button type="button" id="view-diff-button" class="button button-secondary">View Diff</button>
+                  <button type="button" id="apply-button" class="button button-primary" disabled>Apply Changes</button>
+                  <button type="button" id="rollback-button" class="button button-secondary">Rollback Last Change</button>
+                </div>
+                <div id="proposal-summary" class="proposal-summary empty-state-inline">When the assistant proposes file edits, the unified diff will appear here for manual review.</div>
+                <div id="proposal-files" class="tab-row"></div>
+                <div id="diff-viewer" class="diff-view empty-state-inline">No diff selected.</div>
+                <div class="subpanel-footer">
+                  <button type="button" id="reject-button" class="text-button" disabled>Dismiss pending proposal</button>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </section>
+
+        <section id="activity-view" class="view" aria-label="Logs and tasks view">
+          <div class="activity-grid">
+            <section class="panel activity-panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="panel-kicker">Commands</p>
+                  <h2>Run allowlisted commands</h2>
+                </div>
+                <span class="pill">Backend enforced</span>
+              </div>
+
+              <form id="command-form" class="command-form" autocomplete="off">
+                <label class="field">
+                  <span class="field-label">Command</span>
+                  <input id="command-input" name="command" type="text" placeholder="npm run build" />
+                </label>
+                <label class="checkbox-row">
+                  <input id="command-confirm-checkbox" name="commandConfirmed" type="checkbox" />
+                  <span>Confirm if this command is considered high risk.</span>
+                </label>
+                <div class="composer-footer">
+                  <p id="command-status" class="inline-status">Only allowlisted commands can run in the current workspace.</p>
+                  <button type="submit" id="command-submit-button" class="button button-primary">Run Command</button>
+                </div>
+              </form>
+
+              <section class="subpanel">
+                <div class="subpanel-header">
+                  <h3>Suggested commands</h3>
+                  <span class="subtle-label">From proposals</span>
+                </div>
+                <div id="command-suggestions" class="chip-list empty-state-inline">No command suggestions yet.</div>
+              </section>
+
+              <section class="subpanel history-subpanel">
+                <div class="subpanel-header">
+                  <h3>Command output</h3>
+                  <span class="subtle-label">Current browser session</span>
+                </div>
+                <div id="command-history" class="history-list empty-state-inline">Run a command to inspect stdout and stderr here.</div>
+              </section>
+            </section>
+
+            <section class="panel activity-panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="panel-kicker">Timeline</p>
+                  <h2>Operations and proposals</h2>
+                </div>
+                <span id="tasks-status-pill" class="pill">Idle</span>
+              </div>
+
+              <section class="subpanel history-subpanel">
+                <div class="subpanel-header">
+                  <h3>Task events</h3>
+                  <span class="subtle-label">Read, patch, rollback, and command activity</span>
+                </div>
+                <div id="events-list" class="timeline empty-state-inline">No task events yet.</div>
+              </section>
+
+              <section class="subpanel history-subpanel">
+                <div class="subpanel-header">
+                  <h3>Proposal history</h3>
+                  <span class="subtle-label">Newest first</span>
+                </div>
+                <div id="proposal-history" class="history-list empty-state-inline">No proposals have been created yet.</div>
+              </section>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

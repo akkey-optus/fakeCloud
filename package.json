@@ -1,0 +1,25 @@
+{
+  "name": "fake-cloude",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=18.18.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check": "tsc --noEmit -p tsconfig.json",
+    "start": "node dist/src/server.js",
+    "test": "npm run build && node --test dist/tests/*.test.js"
+  },
+  "dependencies": {
+    "diff": "^7.0.0",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@types/diff": "^7.0.2",
+    "@types/express": "^5.0.1",
+    "@types/node": "^22.15.2",
+    "typescript": "^5.8.3"
+  }
+}
